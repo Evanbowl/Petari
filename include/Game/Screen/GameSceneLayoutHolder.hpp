@@ -18,9 +18,6 @@ public:
     /// @brief Creates a new `GameSceneLayoutHolder`.
     GameSceneLayoutHolder();
 
-    /// @brief Destroys the `GameSceneLayoutHolder`.
-    virtual ~GameSceneLayoutHolder() {}
-
     virtual void movement();
 
     void createPurpleCoinCounter();
@@ -41,7 +38,6 @@ public:
     void deactivateDefaultGameLayout();
     void invalidateStatusLayout();
 
-private:
     /* 0x0C */ CameraInfo* mCameraInfo;
     /* 0x10 */ InformationMessage* mInformationMessage;
     /* 0x14 */ MarioMeter* mMarioMeter;

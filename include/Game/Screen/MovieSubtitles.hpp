@@ -8,13 +8,13 @@ class MovieSubtitles : public LayoutActor {
 public:
     MovieSubtitles(const char *, s32);
 
-    virtual ~MovieSubtitles();
     virtual void appear();
 
-    inline void exeWait();
+    void exeWait();
     void exeTalk();
     void exeTalkWait();
 
-    TalkTextFormer* mFormerText;            // 0x20
-    s32 _24;
+private:
+    /* 0x20 */ TalkTextFormer* mFormerText;
+    /* 0x24 */ s32 mAppearTime;
 };

@@ -1,3 +1,4 @@
+#include "Game/LiveActor/HitSensor.hpp"
 #include "Game/MapObj/LavaSteam.hpp"
 #include "Game/Util/ActorSensorUtil.hpp"
 #include "JSystem/JGeometry/TUtil.hpp"
@@ -80,7 +81,7 @@ void LavaSteam::initAfterPlacement() {
 #endif
 
 #ifdef NON_MATCHING
-void LavaSteam::attackSensor(HitSensor* pSender, HitSensor* pReceiver) {
+void LavaSteam::attackSensor(HitSensor *pSender, HitSensor *pReceiver) {
     TVec3f stack_64;
     TVec3f stack_58;
     f32 stack_2C, stack_54;

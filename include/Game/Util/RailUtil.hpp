@@ -29,6 +29,7 @@ namespace MR {
 
     s32 moveCoordAndCheckPassPointNo(LiveActor *, f32);
     void moveCoordAndTransToNearestRailPos(LiveActor *);
+    void moveCoordAndTransToRailPoint(LiveActor *, s32);
     void moveTransToCurrentRailPos(LiveActor *);
     
     void reverseRailDirection(LiveActor *);

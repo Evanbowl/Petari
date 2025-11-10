@@ -1,32 +1,57 @@
-#include "Game/LiveActor/ModelManager.hpp"
-#include "Game/LiveActor/DisplayListMaker.hpp"
+#include "Game/Animation/BckCtrl.hpp"
+#include "Game/Animation/BpkPlayer.hpp"
+#include "Game/Animation/BrkPlayer.hpp"
+#include "Game/Animation/BtkPlayer.hpp"
+#include "Game/Animation/BtpPlayer.hpp"
+#include "Game/Animation/BvaPlayer.hpp"
 #include "Game/Animation/XanimePlayer.hpp"
+#include "Game/Animation/XanimeResource.hpp"
+#include "Game/LiveActor/DisplayListMaker.hpp"
+#include "Game/LiveActor/ModelManager.hpp"
+#include "Game/System/ResourceHolder.hpp"
+#include "Game/Util/MutexHolder.hpp"
+#include <JSystem/J3DGraphAnimator/J3DModel.hpp>
+
+ModelManager::ModelManager() :
+    mBtkPlayer(nullptr),
+    mBrkPlayer(nullptr),
+    mBtpPlayer(nullptr),
+    mBpkPlayer(nullptr),
+    mBvaPlayer(nullptr),
+    mXanimeResourceTable(nullptr),
+    mXanimePlayer(nullptr),
+    mModel(nullptr),
+    mModelResourceHolder(nullptr),
+    mDisplayListMaker(nullptr)
+{
+    
+}
 
 void ModelManager::update() {
-    XanimePlayer* player = mXanimePlayer;
+    XanimePlayer* pXanimePlayer = mXanimePlayer;
 
-    if (player) {
-        player->updateBeforeMovement();
-        player->updateAfterMovement();
+    if (pXanimePlayer != nullptr) {
+        pXanimePlayer->updateBeforeMovement();
+        pXanimePlayer->updateAfterMovement();
     }
 
-    if (mBtkPlayer) {
+    if (mBtkPlayer != nullptr) {
         mBtkPlayer->update();
     }
 
-    if (mBrkPlayer) {
+    if (mBrkPlayer != nullptr) {
         mBrkPlayer->update();
     }
 
-    if (mBtpPlayer) {
+    if (mBtpPlayer != nullptr) {
         mBtpPlayer->update();
     }
 
-    if (mBpkPlayer) {
+    if (mBpkPlayer != nullptr) {
         mBpkPlayer->update();
     }
 
-    if (mBvaPlayer) {
+    if (mBvaPlayer != nullptr) {
         mBvaPlayer->update();
     }
 }
@@ -48,85 +73,160 @@ void ModelManager::newDifferedDLBuffer() {
     mDisplayListMaker->newDifferedDisplayList();
 }
 
-// ModelManager::updateDL
+void ModelManager::updateDL(bool isDiffDL) {
+    OSLockMutex(&MR::MutexHolder<0>::sMutex);
 
-void ModelManager::startBck(const char *pAnimName, const char *pUnk) {
-    mXanimePlayer->changeAnimationBck(pAnimName);
-    mXanimePlayer->changeInterpoleFrame(0);
-    changeBckSetting(pAnimName, pUnk, 0);
+    bool isUpdateDL = mDisplayListMaker != nullptr
+        && mDisplayListMaker->isValidDiff();
+
+    if (isUpdateDL) {
+        mDisplayListMaker->update();
+
+        if (mBtkPlayer != nullptr) {
+            mBtkPlayer->beginDiff();
+        }
+
+        if (mBrkPlayer != nullptr) {
+            mBrkPlayer->beginDiff();
+        }
+
+        if (mBtpPlayer != nullptr) {
+            mBtpPlayer->beginDiff();
+        }
+
+        if (mBpkPlayer != nullptr) {
+            mBpkPlayer->beginDiff();
+        }
+    }
+
+    getJ3DModel()->calcMaterial();
+
+    if (isUpdateDL) {
+        if (isDiffDL) {
+            mDisplayListMaker->diff();
+        }
+
+        if (mBtkPlayer != nullptr) {
+            mBtkPlayer->endDiff();
+        }
+
+        if (mBrkPlayer != nullptr) {
+            mBrkPlayer->endDiff();
+        }
+
+        if (mBtpPlayer != nullptr) {
+            mBtpPlayer->endDiff();
+        }
+
+        if (mBpkPlayer != nullptr) {
+            mBpkPlayer->endDiff();
+        }
+    }
+
+    OSUnlockMutex(&MR::MutexHolder<0>::sMutex);
 }
 
-void ModelManager::startBckWithInterpole(const char *pAnimName, s32 interpole) {
-    mXanimePlayer->changeAnimationBck(pAnimName);
+void ModelManager::startBck(const char* pBckName, const char* pActorAnimName) {
+    mXanimePlayer->changeAnimationBck(pBckName);
+    mXanimePlayer->changeInterpoleFrame(0);
+    changeBckSetting(pBckName, pActorAnimName, nullptr);
+}
+
+void ModelManager::startBckWithInterpole(const char* pBckName, s32 interpole) {
+    mXanimePlayer->changeAnimationBck(pBckName);
     mXanimePlayer->changeInterpoleFrame(0);
     mXanimePlayer->changeInterpoleFrame(interpole);
 }
 
-void ModelManager::startBtk(const char *pBtkName) {
+void ModelManager::startBtk(const char* pBtkName) {
     stopBtk();
     mBtkPlayer->start(pBtkName);
-    mDisplayListMaker->onCurFlagBtk(reinterpret_cast<const J3DAnmBase*>(mBtkPlayer->mData));
+    mDisplayListMaker->onCurFlagBtk(mBtkPlayer->mAnmRes);
 }
 
-void ModelManager::startBrk(const char *pBrkName) {
+void ModelManager::startBrk(const char* pBrkName) {
     stopBrk();
     mBrkPlayer->start(pBrkName);
-    mDisplayListMaker->onCurFlagBrk(reinterpret_cast<const J3DAnmBase*>(mBrkPlayer->mData));
+    mDisplayListMaker->onCurFlagBrk(mBrkPlayer->mAnmRes);
 }
 
-void ModelManager::startBtp(const char *pBtpName) {
+void ModelManager::startBtp(const char* pBtpName) {
     stopBtp();
     mBtpPlayer->start(pBtpName);
-    mDisplayListMaker->onCurFlagBtp(reinterpret_cast<const J3DAnmBase*>(mBtpPlayer->mData));
+    mDisplayListMaker->onCurFlagBtp(mBtpPlayer->mAnmRes);
 }
 
-void ModelManager::startBpk(const char *pBpkName) {
+void ModelManager::startBpk(const char* pBpkName) {
     stopBpk();
     mBpkPlayer->start(pBpkName);
-    mDisplayListMaker->onCurFlagBpk(reinterpret_cast<const J3DAnmBase*>(mBpkPlayer->mData));
+    mDisplayListMaker->onCurFlagBpk(mBpkPlayer->mAnmRes);
 }
 
-void ModelManager::startBva(const char *pBvaName) {
+void ModelManager::startBva(const char* pBvaName) {
     stopBva();
     mBvaPlayer->start(pBvaName);
 }
 
 void ModelManager::stopBtk() {
-    if (mBtkPlayer->mData) {
-        mDisplayListMaker->offCurFlagBtk((const J3DAnmBase*)mBtkPlayer->mData);
+    if (mBtkPlayer->mAnmRes != nullptr) {
+        mDisplayListMaker->offCurFlagBtk(mBtkPlayer->mAnmRes);
         mBtkPlayer->stop();
     }
 }
 
 void ModelManager::stopBrk() {
-    if (mBrkPlayer->mData) {
-        mDisplayListMaker->offCurFlagBrk((const J3DAnmBase*)mBrkPlayer->mData);
+    if (mBrkPlayer->mAnmRes != nullptr) {
+        mDisplayListMaker->offCurFlagBrk(mBrkPlayer->mAnmRes);
         mBrkPlayer->stop();
     }
 }
 
 void ModelManager::stopBtp() {
-    if (mBtpPlayer->mData) {
-        mDisplayListMaker->offCurFlagBtp((const J3DAnmBase*)mBtpPlayer->mData);
+    if (mBtpPlayer->mAnmRes != nullptr) {
+        mDisplayListMaker->offCurFlagBtp(mBtpPlayer->mAnmRes);
         mBtpPlayer->stop();
     }
 }
 
 void ModelManager::stopBpk() {
-    if (mBpkPlayer->mData) {
-        mDisplayListMaker->offCurFlagBpk((const J3DAnmBase*)mBpkPlayer->mData);
+    if (mBpkPlayer->mAnmRes != nullptr) {
+        mDisplayListMaker->offCurFlagBpk(mBpkPlayer->mAnmRes);
         mBpkPlayer->stop();
     }
 }
 
 void ModelManager::stopBva() {
-    if (mBvaPlayer->mData) {
+    if (mBvaPlayer->mAnmRes != nullptr) {
         mBvaPlayer->stop();
     }
 }
 
+// ModelManager::getBckCtrl
+
+J3DFrameCtrl* ModelManager::getBtkCtrl() const {
+    return &mBtkPlayer->mFrameCtrl;
+}
+
+J3DFrameCtrl* ModelManager::getBrkCtrl() const {
+    return &mBrkPlayer->mFrameCtrl;
+}
+
+J3DFrameCtrl* ModelManager::getBtpCtrl() const {
+    return &mBtpPlayer->mFrameCtrl;
+}
+
+J3DFrameCtrl* ModelManager::getBpkCtrl() const {
+    return &mBpkPlayer->mFrameCtrl;
+}
+
+J3DFrameCtrl* ModelManager::getBvaCtrl() const {
+    return &mBvaPlayer->mFrameCtrl;
+}
+
+// ModelManager::isBckStopped
+
 bool ModelManager::isBtkStopped() const {
-    if (mBtkPlayer) {
+    if (mBtkPlayer != nullptr) {
         return mBtkPlayer->isStop();
     }
 
@@ -134,7 +234,7 @@ bool ModelManager::isBtkStopped() const {
 }
 
 bool ModelManager::isBrkStopped() const {
-    if (mBrkPlayer) {
+    if (mBrkPlayer != nullptr) {
         return mBrkPlayer->isStop();
     }
 
@@ -142,7 +242,7 @@ bool ModelManager::isBrkStopped() const {
 }
 
 bool ModelManager::isBtpStopped() const {
-    if (mBtpPlayer) {
+    if (mBtpPlayer != nullptr) {
         return mBtpPlayer->isStop();
     }
 
@@ -150,7 +250,7 @@ bool ModelManager::isBtpStopped() const {
 }
 
 bool ModelManager::isBpkStopped() const {
-    if (mBpkPlayer) {
+    if (mBpkPlayer != nullptr) {
         return mBpkPlayer->isStop();
     }
 
@@ -158,42 +258,140 @@ bool ModelManager::isBpkStopped() const {
 }
 
 bool ModelManager::isBvaStopped() const {
-    if (mBvaPlayer) {
+    if (mBvaPlayer != nullptr) {
         return mBvaPlayer->isStop();
     }
 
     return false;
 }
 
-bool ModelManager::isBtkPlaying(const char *pName) const {
-    return mBtkPlayer->isPlaying(pName);
+bool ModelManager::isBtkPlaying(const char* pBtkName) const {
+    return mBtkPlayer->isPlaying(pBtkName);
 }
 
-bool ModelManager::isBrkPlaying(const char *pName) const {
-    return mBrkPlayer->isPlaying(pName);
+bool ModelManager::isBrkPlaying(const char* pBrkName) const {
+    return mBrkPlayer->isPlaying(pBrkName);
 }
 
-bool ModelManager::isBpkPlaying(const char *pName) const {
-    return mBpkPlayer->isPlaying(pName);
+bool ModelManager::isBpkPlaying(const char* pBpkName) const {
+    return mBpkPlayer->isPlaying(pBpkName);
 }
 
-bool ModelManager::isBtpPlaying(const char *pName) const {
-    return mBtpPlayer->isPlaying(pName);
+bool ModelManager::isBtpPlaying(const char* pBtpName) const {
+    return mBtpPlayer->isPlaying(pBtpName);
 }
 
-bool ModelManager::isBvaPlaying(const char *pName) const {
-    return mBvaPlayer->isPlaying(pName);
+bool ModelManager::isBvaPlaying(const char* pBvaName) const {
+    return mBvaPlayer->isPlaying(pBvaName);
 }
 
 void ModelManager::initJointTransform() {
-    J3DModel* model = getJ3DModel();
-    mXanimePlayer->mCore->enableJointTransform(model->mModelData);
+    mXanimePlayer->mCore->enableJointTransform(getJ3DModelData());
 }
+
+// ModelManager::getJointTransform
+
+/*
+ResourceHolder* ModelManager::getResourceHolder() const {
+    if (mXanimeResourceTable == nullptr) {
+        return mModelResourceHolder;
+    }
+
+    return mXanimeResourceTable->_6C;
+}
+*/
 
 ResourceHolder* ModelManager::getModelResourceHolder() const {
     return mModelResourceHolder;
 }
 
+J3DModel* ModelManager::getJ3DModel() const {
+    if (mXanimePlayer == nullptr) {
+        return mModel;
+    }
+
+    return mXanimePlayer->mModel;
+}
+
 J3DModelData* ModelManager::getJ3DModelData() const {
     return getJ3DModel()->mModelData;
 }
+
+const char* ModelManager::getPlayingBckName() const {
+    if (mXanimePlayer != nullptr) {
+        return mXanimePlayer->getCurrentBckName();
+    }
+
+    return nullptr;
+}
+
+// ModelManager::initModelAndAnimation
+
+void ModelManager::initMaterialAnm() {
+    ResourceHolder* pResourceHolder = getResourceHolder();
+    J3DModelData* pModelData = getJ3DModelData();
+
+    if (pResourceHolder->mMaterialBuf == nullptr) {
+        pResourceHolder->newMaterialAnmBuffer(pModelData);
+    }
+
+    if (pResourceHolder->mBtkResTable->mCount != 0) {
+        mBtkPlayer = new BtkPlayer(pResourceHolder, pModelData);
+    }
+
+    if (pResourceHolder->mBrkResTable->mCount != 0) {
+        mBrkPlayer = new BrkPlayer(pResourceHolder, pModelData);
+    }
+
+    if (pResourceHolder->mBtpResTable->mCount != 0) {
+        mBtpPlayer = new BtpPlayer(pResourceHolder, pModelData);
+    }
+
+    if (pResourceHolder->mBpkResTable->mCount != 0) {
+        mBpkPlayer = new BpkPlayer(pResourceHolder, pModelData);
+    }
+}
+
+void ModelManager::initVisibilityAnm() {
+    ResourceHolder* pResourceHolder = getResourceHolder();
+
+    if (pResourceHolder->mBvaResTable->mCount != 0) {
+        mBvaPlayer = new BvaPlayer(pResourceHolder->mBvaResTable, getJ3DModel());
+    }
+}
+
+void ModelManager::calc() {
+    if (mXanimePlayer != nullptr) {
+        mXanimePlayer->calcAnm(0);
+    }
+
+    if (mBvaPlayer != nullptr) {
+        mBvaPlayer->calc();
+    }
+
+    OSLockMutex(&MR::MutexHolder<0>::sMutex);
+    getJ3DModel()->calc();
+    OSUnlockMutex(&MR::MutexHolder<0>::sMutex);
+
+    if (mXanimePlayer != nullptr) {
+        mXanimePlayer->clearAnm(0);
+    }
+}
+
+void ModelManager::changeBckSetting(const char* pBckName, const char* pActorAnimName, XanimePlayer* pXanimePlayer) {
+    if (pXanimePlayer == nullptr) {
+        pXanimePlayer = mXanimePlayer;
+    }
+
+    BckCtrl* pBckCtrl = getResourceHolder()->mBckCtrl;
+
+    if (pBckCtrl != nullptr) {
+        if (pActorAnimName == nullptr) {
+            pActorAnimName = pBckName;
+        }
+
+        pBckCtrl->changeBckSetting(pActorAnimName, pXanimePlayer);
+    }
+}
+
+// ModelManager::init

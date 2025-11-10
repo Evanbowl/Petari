@@ -4,13 +4,15 @@
 
 class MovieStarter : public LiveActor {
 public:
-    MovieStarter(const char *);
+    /// @brief Creates a new `MovieStarter`.
+    /// @param pName A pointer to the null-terminated name of the object.
+    MovieStarter(const char* pName);
 
-    virtual ~MovieStarter();
-    virtual void init(const JMapInfoIter &);
+    virtual void init(const JMapInfoIter& rIter);
     virtual void appear();
     virtual void kill();
     virtual void control();
 
-    s32 mMovieIdx;          // 0x8C
+private:
+    /* 0x8C */ s32 mMovieType;
 };
